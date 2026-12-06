@@ -37,7 +37,7 @@ const hm = (min: number) => `${Math.floor(min / 60)} h ${String(Math.round(min %
 /** Kategorien der Vorlagen – neue Vorlagen ohne Kategorie landen automatisch unter „Sonstiges“. */
 const CATEGORIES: { id: string; title: string; ids: string[] }[] = [
   { id: 'boxen', title: '📦 Boxen & Aufbewahrung', ids: ['box', 'schnappbox', 'schraubdose', 'organizer', 'gridfinity', 'gridfinity_platte'] },
-  { id: 'wand', title: '🪝 Halter & Wandmontage', ids: ['hook', 'wallholder', 'channel', 'plate', 'angle'] },
+  { id: 'wand', title: '🪝 Halter & Wandmontage', ids: ['handyhalter', 'tablethalter', 'hook', 'wallholder', 'channel', 'plate', 'angle'] },
   { id: 'schrauben', title: '🔩 Schrauben, Knöpfe & Kleinteile', ids: ['schraube', 'spacer', 'drehknopf'] },
   { id: 'gelenke', title: '🦾 Gelenke & Bewegliches', ids: ['scharnier', 'kugelgelenk', 'flexikette', 'flexifisch', 'spinner'] },
   { id: 'deko', title: '🏺 Deko & Beschriftung', ids: ['vase', 'nameplate'] },

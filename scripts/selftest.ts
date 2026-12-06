@@ -105,6 +105,22 @@ for (const [id, want] of [['scharnier', () => 2], ['kugelgelenk', () => 2], ['fl
   if (!ok) fails++;
   console.log(`${ok ? '✓' : '✗'} ${id}: ${st.shells} getrennte Teile (erwartet ${n}), offen ${st.openEdges}`);
 }
+// Bewegliche Halter: 6 getrennte Teile (Fuß, Schale, 2 Schrauben, 2 Muttern), passt aufs 256er-Bett
+for (const id of ['handyhalter', 'tablethalter']) {
+  checks++;
+  const tm = TEMPLATES.find((t) => t.id === id)!.model;
+  const m = meshFromPolygons(buildParts(tm, defaultValues(tm), { tol: 0.2, fase: true }, { rx: 0, ry: 0 }).parts[0].polys);
+  const st = analyzeMesh(m, 45, 0);
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < m.pos.length; i++) {
+    lo[i % 3] = Math.min(lo[i % 3], m.pos[i]);
+    hi[i % 3] = Math.max(hi[i % 3], m.pos[i]);
+  }
+  const size = hi.map((h, i) => h - lo[i]);
+  const ok = st.shells === 6 && st.openEdges === 0 && size[0] <= 256 && size[1] <= 256 && lo[2] > -0.01;
+  if (!ok) fails++;
+  console.log(`${ok ? '✓' : '✗'} ${id}: ${st.shells} Teile (erwartet 6), offen ${st.openEdges}, Größe ${size.map((v) => v.toFixed(1)).join(' × ')} mm, z ${lo[2].toFixed(2)}…${hi[2].toFixed(2)}, Überhang ${(st.overhangArea / 100).toFixed(2)} cm²`);
+}
 const box = TEMPLATES.find((t) => t.id === 'box')!.model;
 check('box Farbzonen', box, defaultValues(box), undefined, [{ z: 0, slot: 1 }, { z: 15, slot: 2 }]);
 for (const joint of ['steck', 'duebel', 'kleben'] as JointType[]) {

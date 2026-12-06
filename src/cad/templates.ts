@@ -88,6 +88,114 @@ const t = (id: string, name: string, icon: string, keywords: string[], descripti
   model: { name, description, params, root, source: 'template', templateId: id },
 });
 
+/**
+ * Beweglicher Halter (Handy / Tablet): Standfuß mit zwei Seitenpfosten, dazwischen eine
+ * kippbare Halteschale mit Ablage und schräger Lippe. Gelenk links und rechts über eine
+ * gedruckte Rändelschraube mit Rändelmutter – festdrehen klemmt den Winkel.
+ * Alles liegt druckfertig nebeneinander, ohne Stützen.
+ */
+const holderTemplate = (o: {
+  id: string;
+  name: string;
+  icon: string;
+  keywords: string[];
+  device: string;
+  W: number;
+  Wmax: number;
+  dev: number;
+  bh: number;
+  ph: number;
+  fd: number;
+  M: 8 | 10;
+}): Template => {
+  const tablet = o.M === 10;
+  const pitch = o.M === 8 ? 1.25 : 1.5;
+  const bt = tablet ? 5 : 4; // Rückenplatte
+  const lt = 5; // Ablage-Stärke
+  const tt = tablet ? 10 : 8; // Gelenk-Lasche
+  const ct = tablet ? 8 : 6; // Pfosten
+  const tz = tablet ? 24 : 20; // Laschen-/Pfostenbreite
+  const tl = tz / 2 + 12; // Abstand Gelenk → Ablage
+  const fh = tablet ? 6 : 5; // Fußdicke
+  const head = o.M * 2.2;
+  const nutH = o.M * 0.8;
+  const top = `${bt} + dev + 1 + lip + 2`;
+  const baseW = `W + ${2 * ct + 0.6 + 12}`;
+  const S = `fd + 10 + ${tl} + bh`;
+  const yb = `-(${S})/2 + fd/2`; // Mitte Fuß
+  const yc = `-(${S})/2 + fd + 10 + ${tl}`; // Ablage-Unterkante der Schale
+  const Ls = ct + tt + 0.6 + nutH + 1;
+  const sx = `${baseW}/2 + 14 + ${head / 2}`;
+  const profile: [string | number, string | number][] = [
+    [0, 0],
+    ['bh', 0],
+    ['bh', bt],
+    [lt, bt],
+    [lt, `${bt} + dev + 1`],
+    [`${lt} + lip`, `${bt} + dev + 1 + lip`],
+    [`${lt} + lip`, top],
+    [0, top],
+  ];
+  const tongue: CadNode[] = [
+    T([`W/2 - ${tt}`, -tl + tz / 2, 0], { type: 'cube', size: [tt, tl - tz / 2 + lt, tz] }),
+    T([`W/2 - ${tt / 2}`, -tl + tz / 2, tz / 2], R([0, 90, 0], { type: 'cylinder', d: tz, h: tt, center: true })),
+  ];
+  const post: CadNode[] = [
+    T([`W/2 + 0.3 + ${ct / 2}`, 0, 'ph/2'], { type: 'cube', size: [ct, tz, 'ph'], center: true }),
+    T([`W/2 + 0.3 + ${ct / 2}`, 0, 'ph'], R([0, 90, 0], { type: 'cylinder', d: tz, h: ct, center: true })),
+  ];
+  const hole = (x: string): CadNode => T([x, 0, 0], { type: 'teardrop', d: `${o.M} + 2*tol + 0.4`, h: (tt + ct) * 2, axis: 'x' });
+  const screwAt = (y: number): CadNode =>
+    T([sx, `${yb} + ${y}`, 0], { type: 'cylinder', d: head, h: o.M * 0.6, fn: 12 }, T([0, 0, o.M * 0.6 - 0.6], { type: 'thread', d: `${o.M} - 2*tol`, pitch, h: Ls + 0.6, iso: true, chamfer: true }));
+  const nutAt = (y: number): CadNode => T([sx, `${yb} + ${y}`, 0], { type: 'thread', internal: true, d: `${o.M} + 2*tol`, pitch, h: nutH, iso: true, od: head, odfn: 12 });
+  const step = head + 5;
+  return t(
+    o.id,
+    o.name,
+    o.icon,
+    o.keywords,
+    `Beweglicher ${o.device}halter: Standfuß mit zwei Pfosten, kippbare Halteschale mit Ablage und Lippe. Neigung stufenlos – mit den zwei Rändelschrauben (M${o.M}) festklemmen. Alle Teile liegen druckfertig nebeneinander, ohne Stützen.`,
+    [
+      num('W', 'Breite der Halteschale', o.W, 40, o.Wmax, 1, { role: 'width', hint: `etwas schmaler als dein ${o.device}, damit die Tasten frei bleiben` }),
+      num('dev', `${o.device}dicke inkl. Hülle`, o.dev, 5, 20, 0.5, { hint: '1 mm Spiel wird automatisch dazugerechnet' }),
+      num('bh', 'Höhe der Rückenplatte', o.bh, 40, 160, 1, { role: 'height' }),
+      num('lip', 'Lippe vorne', tablet ? 8 : 6, 3, 15, 0.5),
+      num('ph', 'Höhe des Gelenks', o.ph, tz / 2 + fh + 15, 120, 1),
+      num('fd', 'Tiefe Standfuß', o.fd, 60, 160, 1, { role: 'length' }),
+      flag('kabel', 'Schlitz fürs Ladekabel', true),
+    ],
+    [
+      // Standfuß mit Pfosten
+      T([0, yb, 0], rrect(baseW, 'fd', 8, fh)),
+      T(
+        [0, yb, 0],
+        diff(
+          uni(...post, { type: 'mirror', v: [1, 0, 0], children: post }),
+          T([0, 0, 'ph'], hole(`W/2 + 0.3 + ${ct / 2}`), hole(`-(W/2 + 0.3 + ${ct / 2})`)),
+        ),
+      ),
+      // Halteschale (Rückseite liegt auf dem Druckbett)
+      T(
+        [0, yc, 0],
+        diff(
+          uni(
+            T(['-W/2', 0, 0], R([90, 0, 90], { type: 'extrude', h: 'W', shape: { type: 'polygon', points: profile } })),
+            ...tongue,
+            { type: 'mirror', v: [1, 0, 0], children: tongue },
+          ),
+          T([0, -tl + tz / 2, tz / 2], hole(`W/2 - ${tt / 2}`), hole(`-(W/2 - ${tt / 2})`)),
+          { type: 'if', cond: 'kabel', then: [T([0, `${(lt + 2) / 2} + lip/2`, `(${bt} + ${top})/2 + 1`], { type: 'cube', size: [tablet ? 20 : 16, `${lt} + lip + 4`, `${top} - ${bt}`], center: true })] },
+        ),
+      ),
+      // 2 Rändelschrauben + 2 Rändelmuttern
+      screwAt(-1.5 * step),
+      screwAt(-0.5 * step),
+      nutAt(0.5 * step),
+      nutAt(1.5 * step),
+    ],
+  );
+};
+
 export const TEMPLATES: Template[] = [
   t(
     'box',
@@ -1272,6 +1380,34 @@ export const TEMPLATES: Template[] = [
     })(),
   ),
 
+  holderTemplate({
+    id: 'handyhalter',
+    name: 'Handyhalter (beweglich)',
+    icon: '📱',
+    keywords: ['handy', 'smartphone', 'handyhalter', 'handyhalterung', 'handyständer', 'handystaender', 'telefon', 'iphone', 'phone', 'ständer', 'staender'],
+    device: 'Handy',
+    W: 70,
+    Wmax: 120,
+    dev: 11,
+    bh: 90,
+    ph: 45,
+    fd: 100,
+    M: 8,
+  }),
+  holderTemplate({
+    id: 'tablethalter',
+    name: 'Tablet-Halter (beweglich)',
+    icon: '📲',
+    keywords: ['tablet', 'tablett', 'ipad', 'tablethalter', 'tablethalterung', 'tabletständer', 'tablet-halter', 'e-reader', 'kindle'],
+    device: 'Tablet',
+    W: 150,
+    Wmax: 220,
+    dev: 9,
+    bh: 80,
+    ph: 55,
+    fd: 110,
+    M: 10,
+  }),
 ];
 
 export function getTemplate(id: string): Template | undefined {
