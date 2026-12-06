@@ -913,7 +913,7 @@ export function buildParts(
       } else groupFor(1, 'Basis').geoms.push(...children(wrap([n]), ctx));
     }
     let parts = groups
-      .map((gr) => ({ slot: gr.slot, name: gr.name, geom: unionAll(gr.geoms) }))
+      .map((gr) => ({ slot: gr.slot, name: gr.name, geom: unionAll(gr.geoms, 2) }))
       .filter((p) => p.geom) as { slot: number; name: string; geom: Geom }[];
     if (!parts.length) throw new BuildError('Das Modell ist leer');
     // Überschneidungen auflösen: spätere Teile gewinnen (Einlagen, Beschriftungen)

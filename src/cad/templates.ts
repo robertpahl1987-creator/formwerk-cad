@@ -1196,7 +1196,8 @@ export const TEMPLATES: Template[] = [
       const dm = 'D - 2*wall - 2*tol - 1.5';
       const ct = `(D - (${dm}))/2`;
       const dome: CadNode = { type: 'dome', r: 'D/2', wall: 'wall', rows: 'reihen', holes: 'n', hole: 'hd', top: 'top ? hd*1.4 : 0' };
-      return [
+      // beide Hälften in einer gemeinsamen Vereinigung (die anschließende Flächen-Zusammenfassung schließt winzige CSG-Lücken)
+      return [uni(
         // Hälfte mit Außengewinde
         uni(
           diff(
@@ -1220,7 +1221,7 @@ export const TEMPLATES: Template[] = [
             T([0, 0, 'thl - 0.5'], dome),
           ),
         ),
-      ];
+      )];
     })(),
   ),
   t(
