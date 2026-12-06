@@ -1,9 +1,6 @@
 import { useState } from 'react';
-import { refineModel } from '../ai/generate';
-import { resolveProvider } from '../ai/providers';
 import type { ParamDef } from '../cad/types';
 import { useStore } from '../state/store';
-import { abortRef } from './TextMode';
 import { Button, Section } from './ui';
 
 type Kind = 'hinein' | 'durch' | 'in';
@@ -76,7 +73,7 @@ export function FitAssistant() {
   const params = m.params.map((p) => ({ ...p, value: state.values[p.key] ?? p.value }));
   const ready = kind === 'durch' ? !!dims.D : !!(dims.L || dims.B || dims.H);
 
-  const apply = async () => {
+  const apply = () => {
     const pl = plan(params, kind, dims, c);
     if (pl.changes.length) {
       for (const ch of pl.changes) dispatch({ type: 'param', key: ch.key, value: ch.to });
@@ -88,30 +85,7 @@ export function FitAssistant() {
       });
       return;
     }
-    // Keine passenden Regler → KI baut die Aufnahme passend um
-    if ((await resolveProvider(state.settings.ai)) === 'offline') {
-      dispatch({ type: 'toast', kind: 'info', text: 'Dieses Modell hat keine passenden Maß-Regler. Mit KI-Schlüssel (⚙) baut die App die Aufnahme automatisch passend um.' });
-      return;
-    }
-    const dimText =
-      kind === 'durch'
-        ? `ein Stift/Rohr/Schraube mit Ø ${fmt(dims.D!)} mm soll hindurchpassen`
-        : `${kind === 'hinein' ? 'ein Gegenstand soll hineinpassen' : 'das Teil soll in eine Öffnung passen'}: ${[dims.L && `Länge ${fmt(dims.L)}`, dims.B && `Breite ${fmt(dims.B)}`, dims.H && `Höhe ${fmt(dims.H)}`].filter(Boolean).join(', ')} mm`;
-    const instruction = `Passung: ${dimText}${what ? ` (${what})` : ''}, Spiel ${fmt(c)} mm pro Seite. Passe die betroffenen Maße exakt so an und lege dafür Parameter an.`;
-    const ac = new AbortController();
-    abortRef.current = ac;
-    dispatch({ type: 'busy', text: 'Passe das Modell an das Gegenstück an …' });
-    try {
-      const r = await refineModel(m, state.values, instruction, { ai: state.settings.ai, signal: ac.signal, onStatus: (t) => dispatch({ type: 'busy', text: t }) });
-      if (r.model) dispatch({ type: 'setModel', model: r.model, values: r.values });
-      else for (const [k, v] of Object.entries(r.values)) if (state.values[k] !== v) dispatch({ type: 'param', key: k, value: v });
-      dispatch({ type: 'toast', kind: 'ok', text: `Passung eingebaut (${r.via}) – mit ↶ rückgängig` });
-    } catch (e) {
-      if (!ac.signal.aborted) dispatch({ type: 'toast', kind: 'err', text: (e as Error).message.split('\n')[0] });
-    } finally {
-      dispatch({ type: 'busy', text: null });
-      abortRef.current = null;
-    }
+    dispatch({ type: 'toast', kind: 'info', text: 'Dieses Modell hat keine passenden Maß-Regler für diese Passung. Bitte die Maße in Schritt 2 direkt einstellen.' });
   };
 
   const numIn = (k: keyof typeof dims, label: string) => (

@@ -7,7 +7,7 @@ als App installieren und funktioniert offline.
 ## Prinzip: parametrisch statt „geraten“
 
 ```
-Text / Maße / Foto ──► KI (Gemini · OpenAI · Claude)  oder  Offline-Vorlage / Konturerkennung
+Text / Maße / Foto ──► eingebaute Vorlage / Konturerkennung (komplett offline, ohne KI)
                           │
                           ▼
              FWCAD-DSL (JSON-CSG-Baum mit Parametern & Ausdrücken)
@@ -24,7 +24,7 @@ Text / Maße / Foto ──► KI (Gemini · OpenAI · Claude)  oder  Offline-Vor
   Three.js-Vorschau · 3MF (JSZip) · Binär-STL · Aufteilung auf Druckplatten
 ```
 
-Die KI erzeugt **keine Meshes**, sondern ein parametrisches Modell aus Grundkörpern und Booleschen Operationen.
+Die App erzeugt **keine geratenen Meshes**, sondern ein parametrisches Modell aus Grundkörpern und Booleschen Operationen.
 Dadurch ist jedes Ergebnis geschlossen, und alle Maße bleiben exakt und nachträglich einstellbar.
 
 ## Funktionen
@@ -50,13 +50,9 @@ npm run dev        # http://localhost:5173 (auch im WLAN erreichbar → am Handy
 npm run build      # Produktions-Build nach dist/
 ```
 
-### KI-Schlüssel
-In der App unter **⚙ Einstellungen** einen **Google-Gemini-API-Key** eintragen (kostenlos über
-<https://aistudio.google.com/apikey>) oder alternativ einen OpenAI-Key. Der Schlüssel wird nur lokal im Browser
-gespeichert und direkt an den Anbieter geschickt. Als fester Standard lässt er sich auch in
-`src/ai/providers.ts` (`DEFAULT_AI.geminiKey`) setzen. Für öffentliche Seiten ist das nicht empfohlen, weil der Key
-dann im ausgelieferten Code steht.
-Ohne Key funktionieren die Vorlagen und die lokale Foto-Konturerkennung trotzdem.
+### Ohne KI
+Formwerk arbeitet komplett ohne KI und ohne API-Schlüssel: Text wird einer passenden Vorlage zugeordnet,
+genannte Maße, Schalter und Beschriftungen werden direkt übernommen. Fotos werden lokal vermessen.
 
 ### Auf GitHub Pages veröffentlichen
 1. Repository anlegen und den Projektordner pushen (Branch `main`).
@@ -86,7 +82,7 @@ src/
               scad.ts (OpenSCAD), templates.ts, split.ts (Aufteilen + Verbinder), text.ts
   mesh/       mesh.ts (Manifold, Reparatur, Analyse, Profile), export.ts (STL, 3MF, ZIP)
   photo/      vision.ts (Homographie, Segmentierung, Konturen), photoModel.ts
-  ai/         prompt.ts (DSL-Spezifikation für das LLM), providers.ts (Gemini, OpenAI, Claude)
+  cad/offline.ts  Text → Vorlage + Maße, Text-Änderungen (Maße, Schalter, Beschriftung)
   state/      store.tsx (useReducer + Context), pipeline.ts (Build → Mesh → Platten)
   viewer/     Viewer.tsx (Three.js)
   components/ TextMode, PhotoMode, ModelPanels, Dialogs, ui

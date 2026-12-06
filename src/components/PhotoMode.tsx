@@ -1,12 +1,10 @@
 import { MeshyCard } from './MeshyCard';
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { generateWithAi, PROVIDER_LABEL, resolveProvider } from '../ai/providers';
 import { defaultValues } from '../cad/validate';
 import { photoModel } from '../photo/photoModel';
 import { PHOTO_EVENT } from '../platform/cloud';
 import { contourToMm, findContour, loadImageToCanvas, rectify, segment, type Contour, type Pt, type SegResult } from '../photo/vision';
 import { useStore } from '../state/store';
-import { abortRef } from './TextMode';
 import { Button, cx, NumberInput, SliderRow, Toggle } from './ui';
 
 type Tool = 'line' | 'quad';
@@ -19,7 +17,7 @@ const PRESETS: { id: string; label: string; w: number; h: number }[] = [
 ];
 
 export function PhotoMode() {
-  const { state, dispatch } = useStore();
+  const { dispatch } = useStore();
   const [orig, setOrig] = useState<HTMLCanvasElement | null>(null);
   const [work, setWork] = useState<HTMLCanvasElement | null>(null);
   const [rectified, setRectified] = useState(false);
@@ -37,7 +35,6 @@ export function PhotoMode() {
   const [seg, setSeg] = useState<SegResult | null>(null);
   const [contour, setContour] = useState<Contour | null>(null);
   const [showMask, setShowMask] = useState(false);
-  const [desc, setDesc] = useState('');
   const [depth, setDepth] = useState(5);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drag = useRef<number | null>(null);
@@ -217,46 +214,6 @@ export function PhotoMode() {
     dispatch({ type: 'toast', kind: 'ok', text: `Kontur übernommen: ${mm.width.toFixed(1)} × ${mm.height.toFixed(1)} mm` });
   };
 
-  const buildAi = async () => {
-    if (!work) return;
-    const p = await resolveProvider(state.settings.ai);
-    if (p === 'offline') {
-      buildLocal();
-      dispatch({ type: 'toast', kind: 'info', text: 'Keine KI eingerichtet – lokale Konturerkennung verwendet (KI-Key in den Einstellungen).' });
-      return;
-    }
-    const blob: Blob | null = await new Promise((res) => work.toBlob((b) => res(b), 'image/jpeg', 0.9));
-    if (!blob) return;
-    const ac = new AbortController();
-    abortRef.current = ac;
-    dispatch({ type: 'busy', text: `${PROVIDER_LABEL[p]} analysiert das Foto …` });
-    const info = [
-      `Bild ${work.width} × ${work.height} px.`,
-      pxPerMm ? `Maßstab: ${pxPerMm.toFixed(4)} px/mm (${rectified ? 'perspektivisch entzerrt, Draufsicht' : 'über Referenzlinie bestimmt'}).` : 'Kein Maßstab – schätze Maße aus bekannten Objekten.',
-      !rectified && pts.length === 2 && refMm ? `Referenzlinie von (${pts[0].map(Math.round).join(', ')}) nach (${pts[1].map(Math.round).join(', ')}) px = ${refMm} mm.` : '',
-      `Nur falls es ein flaches Teil ist: Dicke ${depth} mm. Räumliche Objekte vollständig dreidimensional nachbauen (nicht als flache Extrusion).`,
-    ].join(' ');
-    const hint = mm ? `Breite ${mm.width.toFixed(2)} mm, Höhe ${mm.height.toFixed(2)} mm\nAußen: ${JSON.stringify(mm.outer.slice(0, 160))}\n${mm.holes.length ? `Löcher: ${JSON.stringify(mm.holes.map((h) => h.slice(0, 60)))}` : ''}` : undefined;
-    try {
-      const { model, provider } = await generateWithAi(
-        { text: desc || 'Erstelle aus dem fotografierten Objekt ein maßhaltiges, druckbares 3D-Modell.', measures: {}, tol: state.settings.tol, multicolor: false, imageInfo: info, contourHint: hint },
-        state.settings.ai,
-        { image: blob, signal: ac.signal, onStatus: (s) => dispatch({ type: 'busy', text: s }) },
-      );
-      model.prompt = desc || undefined;
-      dispatch({ type: 'setModel', model });
-      dispatch({ type: 'toast', kind: 'ok', text: `Modell aus Foto von ${provider} erstellt.` });
-    } catch (e) {
-      if (!ac.signal.aborted) {
-        dispatch({ type: 'toast', kind: 'err', text: `KI-Fehler: ${(e as Error).message.split('\n')[0]}` });
-        if (mm) buildLocal();
-      }
-    } finally {
-      dispatch({ type: 'busy', text: null });
-      abortRef.current = null;
-    }
-  };
-
   const step = !work ? 1 : !pxPerMm ? 2 : 3;
   return (
     <div className="space-y-4">
@@ -389,21 +346,9 @@ export function PhotoMode() {
           </div>
 
           <SliderRow label="Tiefe / Extrusion" value={depth} min={0.4} max={100} step={0.1} unit="mm" onChange={setDepth} />
-          <textarea
-            value={desc}
-            onChange={(e) => setDesc(e.target.value)}
-            rows={2}
-            placeholder="Optional für die KI: Was ist das? z. B. „Ersatz-Clip für Rollladen, Lasche 3 mm dick“"
-            className="w-full rounded-lg bg-[#0d1117] border border-[#30363d] focus:border-[#00ae42] outline-none p-2.5 text-sm text-slate-100"
-          />
-          <div className="grid grid-cols-2 gap-2">
-            <Button onClick={buildLocal} disabled={!mm}>
-              Kontur → 3D
-            </Button>
-            <Button variant="primary" onClick={buildAi} disabled={!!state.busy}>
-              ✨ KI-Analyse
-            </Button>
-          </div>
+          <Button variant="primary" className="w-full" onClick={buildLocal} disabled={!mm}>
+            Kontur → 3D
+          </Button>
         </>
       )}
     </div>

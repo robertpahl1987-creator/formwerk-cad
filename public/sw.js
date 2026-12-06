@@ -19,8 +19,6 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  // KI-APIs nie cachen
-  if (/generativelanguage\.googleapis\.com|api\.openai\.com|api\.anthropic\.com/.test(url.hostname)) return;
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req)

@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { refineModel, generateFromText } from '../ai/generate';
-import { PROVIDER_LABEL, resolveProvider } from '../ai/providers';
+import { refineModel, generateFromText } from '../cad/offline';
 import { applyMeasures, describeMeasures, parseMeasuresFromText, type Measures } from '../cad/templates';
-import { insideClaude } from '../platform/claude';
 import { useStore } from '../state/store';
 import { Button, NumberInput, Toggle } from './ui';
 
@@ -65,12 +63,7 @@ export function TextMode() {
   const [ms, setMs] = useState<Measures>({});
   const [multi, setMulti] = useState(false);
   const [allEx, setAllEx] = useState(false);
-  const [provider, setProvider] = useState('…');
   const taRef = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    resolveProvider(state.settings.ai).then((p) => setProvider(PROVIDER_LABEL[p]));
-  }, [state.settings.ai]);
 
   const set = (k: keyof Measures) => (v: number | undefined) => setMs((m) => ({ ...m, [k]: v }));
   const [showDetails, setShowDetails] = useState(false);
@@ -104,14 +97,13 @@ export function TextMode() {
     }
   });
   const [liveMsg, setLiveMsg] = useState<string | null>(null);
-  const liveAc = useRef<AbortController | null>(null);
   const live = useRef({ state, text });
   live.current = { state, text };
   useEffect(() => {
     if (!auto || !fromText || !state.model || !changed) return;
     const oldT = fromText;
     const newT = text;
-    // 1) Maße sofort (ohne KI): geänderte Zahlen direkt auf die passenden Parameter
+    // 1) Maße sofort: geänderte Zahlen direkt auf die passenden Parameter
     const t1 = setTimeout(() => {
       const { state: st } = live.current;
       if (!st.model) return;
@@ -129,87 +121,46 @@ export function TextMode() {
         }
       if (n) setLiveMsg(`✓ ${n} Maß${n === 1 ? '' : 'e'} übernommen`);
     }, 600);
-    // 2) Andere Änderungen (Wörter, neue Details) nach kurzer Pause per KI einbauen
-    const norm = (s: string) =>
-      s
-        .toLowerCase()
-        .replace(/\d+([.,]\d+)?/g, '#')
-        .replace(/[^a-zäöüß#]+/g, ' ')
-        .trim();
-    const wordsChanged = norm(oldT) !== norm(newT);
-    const t2 = wordsChanged
-      ? setTimeout(async () => {
-          const { state: st, text: cur } = live.current;
-          if (!st.model || cur !== newT) return;
-          liveAc.current?.abort();
-          const ac = new AbortController();
-          liveAc.current = ac;
-          const change = newT.startsWith(oldT) ? newT.slice(oldT.length).replace(/^[\s,;.]+/, '') : `Neue, vollständige Beschreibung (alles Bisherige anpassen): ${newT}`;
-          setLiveMsg('⏳ Passe Modell an deinen Text an …');
-          try {
-            const r = await refineModel(st.model, st.values, change, { ai: st.settings.ai, signal: ac.signal, onStatus: (t) => setLiveMsg(`⏳ ${t}`) });
-            if (ac.signal.aborted) return;
-            if (r.model) dispatch({ type: 'setModel', model: { ...r.model, prompt: newT }, values: r.values });
-            else {
-              for (const [k, v] of Object.entries(r.values)) if (st.values[k] !== v) dispatch({ type: 'param', key: k, value: v });
-              dispatch({ type: 'prompt', text: newT });
-            }
-            setLiveMsg(r.changed?.length ? `✓ Angepasst: ${r.changed.join(', ')}` : `✓ Angepasst (${r.via})`);
-          } catch (e) {
-            if (!ac.signal.aborted) setLiveMsg(`⚠ ${(e as Error).message.split('\n')[0]}`);
-          }
-        }, 2500)
-      : setTimeout(() => dispatch({ type: 'prompt', text: newT }), 700);
+    // 2) Andere Änderungen (Schalter, Beschriftung) nach kurzer Pause lokal einbauen
+    const t2 = setTimeout(() => {
+      const { state: st, text: cur } = live.current;
+      if (!st.model || cur !== newT) return;
+      const change = newT.startsWith(oldT) ? newT.slice(oldT.length).replace(/^[\s,;.]+/, '') : newT;
+      try {
+        const r = refineModel(st.model, st.values, change);
+        for (const [k, v] of Object.entries(r.values)) if (st.values[k] !== v) dispatch({ type: 'param', key: k, value: v });
+        if (r.changed?.length) setLiveMsg(`✓ Angepasst: ${r.changed.join(', ')}`);
+      } catch {
+        /* nichts Erkanntes – nur den Text merken */
+      }
+      dispatch({ type: 'prompt', text: newT });
+    }, 1200);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, auto]);
-  // Tippt man weiter, laufende KI-Anpassung abbrechen
-  useEffect(() => () => liveAc.current?.abort(), []);
   // Nur die Ergänzung ins bestehende Modell einbauen (behält alles andere)
-  const refine = async () => {
+  const refine = () => {
     if (!state.model) return;
     const old = fromText ?? '';
-    const change = old && text.startsWith(old) ? text.slice(old.length).replace(/^[\s,;.]+/, '') : `Neue, vollständige Beschreibung: ${text}`;
-    const ac = new AbortController();
-    abortRef.current = ac;
-    dispatch({ type: 'busy', text: 'Details werden eingebaut …' });
+    const change = old && text.startsWith(old) ? text.slice(old.length).replace(/^[\s,;.]+/, '') : text;
     try {
-      const r = await refineModel(state.model, state.values, change, { ai: state.settings.ai, signal: ac.signal, onStatus: (t) => dispatch({ type: 'busy', text: t }) });
-      if (r.model) dispatch({ type: 'setModel', model: { ...r.model, prompt: text }, values: r.values });
-      else for (const [k, v] of Object.entries(r.values)) if (state.values[k] !== v) dispatch({ type: 'param', key: k, value: v });
-      dispatch({ type: 'toast', kind: 'ok', text: r.changed?.length ? `Geändert: ${r.changed.join(', ')}` : `Details eingebaut (${r.via}) – mit ↶ rückgängig` });
+      const r = refineModel(state.model, state.values, change);
+      for (const [k, v] of Object.entries(r.values)) if (state.values[k] !== v) dispatch({ type: 'param', key: k, value: v });
+      dispatch({ type: 'prompt', text });
+      dispatch({ type: 'toast', kind: 'ok', text: r.changed?.length ? `Geändert: ${r.changed.join(', ')}` : 'Änderung übernommen – mit ↶ rückgängig' });
     } catch (e) {
-      if (!ac.signal.aborted) dispatch({ type: 'toast', kind: 'err', text: (e as Error).message.split('\n')[0] });
-    } finally {
-      dispatch({ type: 'busy', text: null });
-      abortRef.current = null;
+      dispatch({ type: 'toast', kind: 'err', text: (e as Error).message.split('\n')[0] });
     }
   };
 
-  const run = async () => {
-    const ac = new AbortController();
-    abortRef.current = ac;
-    dispatch({ type: 'busy', text: 'Modell wird erstellt …' });
-    try {
-      const r = await generateFromText(text, ms, {
-        tol: state.settings.tol,
-        multicolor: multi,
-        ai: state.settings.ai,
-        signal: ac.signal,
-        onStatus: (t) => dispatch({ type: 'busy', text: t }),
-      });
-      dispatch({ type: 'setModel', model: r.model, values: r.values });
-      if (multi && !r.model.root.some((n) => n.type === 'color')) dispatch({ type: 'zonesOn', on: true });
-      dispatch({ type: 'toast', kind: r.note ? 'info' : 'ok', text: r.note ?? `Erstellt mit ${r.via} – Text und Maße kannst du unten jederzeit ändern.` });
-    } catch {
-      if (ac.signal.aborted) dispatch({ type: 'toast', kind: 'info', text: 'Abgebrochen.' });
-    } finally {
-      dispatch({ type: 'busy', text: null });
-      abortRef.current = null;
-    }
+  const run = () => {
+    const r = generateFromText(text, ms);
+    dispatch({ type: 'setModel', model: r.model, values: r.values });
+    if (multi && !r.model.root.some((n) => n.type === 'color')) dispatch({ type: 'zonesOn', on: true });
+    dispatch({ type: 'toast', kind: r.note ? 'info' : 'ok', text: r.note ?? `Erstellt mit ${r.via} – Text und Maße kannst du unten jederzeit ändern.` });
   };
 
   return (
@@ -314,7 +265,7 @@ export function TextMode() {
         <div className="space-y-2">
           <Toggle
             label="Live anpassen"
-            hint="Text einfach ändern: Maße werden sofort übernommen, neue Details baut die KI nach einer kurzen Tipp-Pause ein"
+            hint="Text einfach ändern: Maße, Schalter und Beschriftung werden sofort übernommen"
             checked={auto}
             onChange={(v) => {
               setAuto(v);
@@ -328,14 +279,14 @@ export function TextMode() {
           {liveMsg && auto && <div className="text-[12px] text-slate-300">{liveMsg}</div>}
           <div className="rounded-lg border border-[#00ae42]/40 bg-[#00ae42]/5 p-2.5 text-[12px] text-slate-300">
             {changed ? (
-              <>✏️ Text geändert. <b className="text-slate-100">Details einbauen</b> behält dein Modell und ergänzt nur das Neue – <b className="text-slate-100">Neu erstellen</b> baut alles neu nach dem Text.</>
+              <>✏️ Text geändert. <b className="text-slate-100">Änderung übernehmen</b> behält dein Modell und ändert nur Maße, Schalter und Beschriftung – <b className="text-slate-100">Neu erstellen</b> wählt die passende Vorlage neu.</>
             ) : (
               <>„{state.model.name}“ wurde aus diesem Text erstellt. Ergänze oder ändere den Text oben (oder nutze „➕ Details hinzufügen“).</>
             )}
           </div>
           <div className="grid grid-cols-2 gap-2">
             <Button variant="primary" className="h-11" onClick={refine} disabled={!!state.busy || !changed}>
-              ➕ Details einbauen
+              ✓ Änderung übernehmen
             </Button>
             <Button className="h-11" onClick={run} disabled={!!state.busy || !text.trim()}>
               🔄 Neu erstellen
@@ -347,17 +298,8 @@ export function TextMode() {
           ✨ Modell erstellen
         </Button>
       )}
-      {provider === PROVIDER_LABEL.offline && !insideClaude() && (
-        <button
-          onClick={() => dispatch({ type: 'showSettings', on: true })}
-          className="w-full text-left rounded-lg border border-[#4dabf7]/40 bg-[#4dabf7]/5 p-2.5 text-[12px] text-sky-200"
-        >
-          💡 Ohne KI-Schlüssel nutzt die App die eingebauten Vorlagen. Für freie Konstruktionen einen <b>Claude-API-Key</b> (oder kostenlosen Gemini-Key) in den
-          Einstellungen eintragen →
-        </button>
-      )}
       <p className="text-[11px] text-slate-500 -mt-2">
-        KI: <span className="text-slate-300">{provider}</span> · Ergebnis ist immer parametrischer CAD-Code (keine geratenen Meshes).
+        Die App wählt die passende eingebaute Vorlage und übernimmt deine Maße · Ergebnis ist immer parametrischer CAD-Code.
       </p>
     </div>
   );

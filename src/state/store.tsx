@@ -1,5 +1,4 @@
 import { createContext, useRef, useContext, useEffect, useReducer, type Dispatch, type ReactNode } from 'react';
-import { DEFAULT_AI, type AiSettings } from '../ai/providers';
 import { defaultValues } from '../cad/validate';
 import type { ColorZone, FilamentSlot, ModelDef, Orientation, Value } from '../cad/types';
 import type { BuildResult } from './pipeline';
@@ -41,7 +40,6 @@ export type Mode = 'text' | 'photo' | 'library' | 'free' | 'litho';
 export type Step = 'create' | 'adjust' | 'print';
 
 export interface Settings {
-  ai: AiSettings;
   bedSize: number;
   bedHeight: number;
   material: string;
@@ -97,7 +95,7 @@ export interface State {
   build: BuildResult | null;
   buildError: string | null;
   building: boolean;
-  busy: string | null; // KI läuft …
+  busy: string | null; // Arbeit läuft …
   toast: { kind: 'ok' | 'err' | 'info'; text: string } | null;
   settings: Settings;
   view: ViewOpts;
@@ -118,7 +116,6 @@ export const DEFAULT_PALETTE: FilamentSlot[] = [
 ];
 
 const DEFAULT_SETTINGS: Settings = {
-  ai: DEFAULT_AI,
   bedSize: 256,
   bedHeight: 256,
   material: 'pla',
@@ -138,18 +135,16 @@ function loadSettings(): Settings {
     const raw = localStorage.getItem(STORE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const s = JSON.parse(raw);
-    // Veraltete Gemini-Modelle automatisch auf das aktuelle umstellen
-    let hint: string | null = null;
+    // Frühere KI-Einstellungen (inkl. gespeicherter Schlüssel) entfernen
+    delete s.ai;
     try {
-      hint = localStorage.getItem('formwerk-cad:gemini-model-hint');
+      localStorage.removeItem('formwerk-cad:gemini-model-hint');
     } catch {
       /* egal */
     }
-    if (s.ai && (!s.ai.geminiModel || /^gemini-(1|2)\./.test(s.ai.geminiModel))) s.ai.geminiModel = hint || DEFAULT_AI.geminiModel;
     return {
       ...DEFAULT_SETTINGS,
       ...s,
-      ai: { ...DEFAULT_AI, ...(s.ai ?? {}) },
       palette: s.palette?.length ? s.palette : DEFAULT_PALETTE,
       profile: { ...DEFAULT_SETTINGS.profile, ...(s.profile ?? {}) },
       split: { ...DEFAULT_SPLIT, ...(s.split ?? {}), enabled: false },

@@ -1,5 +1,4 @@
 import { Component, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
-import { repairWithAi } from './ai/providers';
 import { CodeDialog, SettingsDialog } from './components/Dialogs';
 import { ColorPanel, EmptyState, ExportPanel, Library, MaterialPanel, AdhesionPanel, HistoryPanel, LayersPanel, ObjectList, OptimizePanel, ParamPanel, PrintCheck, SaveToMyParts, ShareButton, SplitPanel, ToleranceCalibration } from './components/ModelPanels';
 import { ContextMenu } from './components/ContextMenu';
@@ -199,22 +198,8 @@ function NextButton({ to, label }: { to: Step; label: string }) {
 
 function PanelContent() {
   const { state, dispatch } = useStore();
-  const [repairing, setRepairing] = useState(false);
   const isFree = state.model?.templateId === 'frei';
   const step = state.step;
-  const repair = async () => {
-    if (!state.model || !state.buildError) return;
-    setRepairing(true);
-    try {
-      const m = await repairWithAi(state.model, state.buildError, state.settings.ai);
-      dispatch({ type: 'setModel', model: m });
-      dispatch({ type: 'toast', kind: 'ok', text: 'Modell repariert' });
-    } catch (e) {
-      dispatch({ type: 'toast', kind: 'err', text: (e as Error).message });
-    } finally {
-      setRepairing(false);
-    }
-  };
   const current = MODES.find((x) => x.m === state.mode)!;
   return (
     <>
@@ -225,11 +210,6 @@ function PanelContent() {
           <div>
             <b>Modell kann nicht gebaut werden:</b> {state.buildError}
           </div>
-          {state.model && state.model.source !== 'template' && state.model.templateId !== 'frei' && (
-            <button onClick={repair} disabled={repairing} className="text-[12px] underline text-red-100">
-              {repairing ? 'KI repariert …' : 'Von der KI reparieren lassen'}
-            </button>
-          )}
         </div>
       )}
 

@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
-import { generateFromText, refineModel } from '../ai/generate';
+import { generateFromText, refineModel } from '../cad/offline';
 import { useStore } from '../state/store';
 import { abortRef } from './TextMode';
 import { Button, Section } from './ui';
 
 /**
  * Nachbearbeiten: die ursprüngliche Beschreibung ändern und neu erstellen,
- * oder eine Änderung in Worten beschreiben („Löcher 6 mm“, „ohne Senkkopf“,
- * „Haken doppelt so breit und mit Rundung“).
+ * oder eine Änderung in Worten beschreiben („Löcher 6 mm“, „ohne Senkkopf“).
  */
 export function EditPanel() {
   const { state, dispatch } = useStore();
@@ -36,16 +35,15 @@ export function EditPanel() {
   };
 
   const regenerate = () =>
-    busy('Modell wird neu erstellt …', async (signal) => {
-      const multi = m.root.some((n) => n.type === 'color');
-      const r = await generateFromText(text, {}, { tol: state.settings.tol, multicolor: multi, ai: state.settings.ai, signal, onStatus: (t) => dispatch({ type: 'busy', text: t }) });
+    busy('Modell wird neu erstellt …', async () => {
+      const r = generateFromText(text, {});
       dispatch({ type: 'setModel', model: r.model, values: r.values });
       dispatch({ type: 'toast', kind: r.note ? 'info' : 'ok', text: r.note ?? `Neu erstellt mit ${r.via}` });
     });
 
   const apply = () =>
-    busy('Änderung wird umgesetzt …', async (signal) => {
-      const r = await refineModel(m, state.values, change, { ai: state.settings.ai, signal, onStatus: (t) => dispatch({ type: 'busy', text: t }) });
+    busy('Änderung wird umgesetzt …', async () => {
+      const r = refineModel(m, state.values, change);
       if (r.model) {
         dispatch({ type: 'setModel', model: r.model, values: r.values });
         setText(r.model.prompt ?? text);
@@ -102,7 +100,7 @@ export function EditPanel() {
         </div>
       </label>
       <p className="text-[11px] text-slate-500">
-        Maße und Schalter werden direkt und exakt übernommen. Form-Änderungen („mit Rundung“, „zweiter Haken“) setzt die KI um. Jede Änderung lässt sich mit ↶ bei
+        Maße, Schalter und Beschriftung werden direkt und exakt übernommen. Jede Änderung lässt sich mit ↶ bei
         „Parameter“ rückgängig machen.
       </p>
     </Section>

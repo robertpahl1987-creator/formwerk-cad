@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { PROVIDER_LABEL, type ProviderId } from '../ai/providers';
 import { toScad } from '../cad/scad';
 import { validateModel } from '../cad/validate';
-import { insideClaude } from '../platform/claude';
 import { APK_URL, isNativeApp } from '../platform/native';
 import { useStore } from '../state/store';
 import { Button, NumberInput, cx } from './ui';
@@ -34,90 +32,14 @@ function Modal({ title, onClose, children, wide }: { title: string; onClose: () 
   );
 }
 
-const field = 'mt-1 w-full h-10 rounded-md bg-[#0d1117] border border-[#30363d] focus:border-[#00ae42] outline-none px-3 text-sm text-slate-100';
-
 export function SettingsDialog() {
   const { state, dispatch } = useStore();
-  const ai = state.settings.ai;
-  const setAi = (patch: Partial<typeof ai>) => dispatch({ type: 'settings', patch: { ai: { ...ai, ...patch } } });
   if (!state.showSettings) return null;
   return (
     <Modal title="Einstellungen" onClose={() => dispatch({ type: 'showSettings', on: false })}>
-      <section className="space-y-3">
-        <h3 className="text-[11px] uppercase tracking-wider text-slate-500">KI (Text & Foto → CAD)</h3>
-        <label className="block">
-          <span className="text-[13px] text-slate-300">Anbieter</span>
-          <select value={ai.provider} onChange={(e) => setAi({ provider: e.target.value as ProviderId })} className={field}>
-            {(['auto', 'anthropic', 'gemini', 'openai', 'claude', 'offline'] as ProviderId[]).map((p) => (
-              <option key={p} value={p}>
-                {PROVIDER_LABEL[p]}
-              </option>
-            ))}
-          </select>
-        </label>
-        {insideClaude() && <p className="text-[12px] text-[#3ddc84]">In Claude geöffnet: „Automatisch“ nutzt Claude direkt – kein API-Key nötig.</p>}
-        <label className="block">
-          <span className="text-[13px] text-slate-300">Detailgrad der KI-Modelle</span>
-          <select value={ai.detail ?? 'hoch'} onChange={(e) => setAi({ detail: e.target.value as 'einfach' | 'normal' | 'hoch' })} className={field}>
-            <option value="hoch">Hoch – möglichst realistisch, alle passenden Details</option>
-            <option value="normal">Normal – typische Funktionsdetails</option>
-            <option value="einfach">Einfach – schlicht, schnell gedruckt</option>
-          </select>
-        </label>
-        <label className="flex items-start gap-2 text-[13px] text-slate-300">
-          <input type="checkbox" className="mt-1" checked={ai.review !== false} onChange={(e) => setAi({ review: e.target.checked })} />
-          <span>
-            Zweiter Prüf-Durchgang
-            <span className="block text-[11.5px] text-slate-500">Die KI prüft ihr Modell Punkt für Punkt gegen deine Beschreibung und ergänzt Fehlendes. Genauer, dauert etwa doppelt so lange.</span>
-          </span>
-        </label>
-        <label className="block">
-          <span className="text-[13px] text-slate-300">Claude API-Key (Anthropic)</span>
-          <input type="password" autoComplete="off" value={ai.anthropicKey} onChange={(e) => setAi({ anthropicKey: e.target.value })} placeholder="sk-ant-… (console.anthropic.com)" className={field} />
-        </label>
-        <label className="block">
-          <span className="text-[13px] text-slate-300">Claude-Modell</span>
-          <select value={ai.anthropicModel} onChange={(e) => setAi({ anthropicModel: e.target.value })} className={field}>
-            <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (empfohlen)</option>
-            <option value="claude-opus-5-5">Claude Opus 5.5 (stärkste Konstruktion)</option>
-            <option value="claude-haiku-5-5">Claude Haiku 5.5 (schnell, günstig)</option>
-          </select>
-        </label>
-        <label className="block">
-          <span className="text-[13px] text-slate-300">Google Gemini API-Key</span>
-          <input type="password" autoComplete="off" value={ai.geminiKey} onChange={(e) => setAi({ geminiKey: e.target.value })} placeholder="AIza… (aistudio.google.com/apikey)" className={field} />
-        </label>
-        <label className="block">
-          <span className="text-[13px] text-slate-300">Gemini-Modell</span>
-          <input value={ai.geminiModel} onChange={(e) => setAi({ geminiModel: e.target.value })} list="fw-gemini-models" className={field} />
-          <datalist id="fw-gemini-models">
-            <option value="gemini-3.8-flash" />
-            <option value="gemini-3.7-flash" />
-            <option value="gemini-3.5-flash-lite" />
-          </datalist>
-          <span className="text-[11px] text-slate-500">Zieht Google ein Modell zurück, wechselt die App automatisch auf den genannten Nachfolger.</span>
-        </label>
-        <label className="block">
-          <span className="text-[13px] text-slate-300">OpenAI API-Key (optional)</span>
-          <input type="password" autoComplete="off" value={ai.openaiKey} onChange={(e) => setAi({ openaiKey: e.target.value })} placeholder="sk-…" className={field} />
-        </label>
-        <label className="block">
-          <span className="text-[13px] text-slate-300">OpenAI-Modell</span>
-          <input value={ai.openaiModel} onChange={(e) => setAi({ openaiModel: e.target.value })} className={field} />
-        </label>
-        <label className="block">
-          <span className="text-[13px] text-slate-300">Meshy API-Key (Foto → echte 3D-Form)</span>
-          <input type="password" autoComplete="off" value={ai.meshyKey ?? ''} onChange={(e) => setAi({ meshyKey: e.target.value.trim() })} placeholder="msy_… (meshy.ai → API)" className={field} />
-          <span className="block text-[11px] text-slate-500 mt-1">Optional: für „Foto → echte 3D-Form“ direkt in der App. API-Schlüssel gibt es bei meshy.ai nur mit bezahltem Abo – kostenlos geht es über MakerWorld.</span>
-        </label>
-        <p className="text-[11px] text-slate-500">
-          Schlüssel werden nur lokal in diesem Browser gespeichert und direkt an den gewählten Anbieter gesendet. Ohne KI arbeitet die App mit den eingebauten Vorlagen und der
-          lokalen Konturerkennung.
-        </p>
-      </section>
       {!isNativeApp() && (
-        <section className="space-y-2 pt-2 border-t border-[#21262d]">
-          <h3 className="text-[11px] uppercase tracking-wider text-slate-500 pt-2">Android-App</h3>
+        <section className="space-y-2">
+          <h3 className="text-[11px] uppercase tracking-wider text-slate-500">Android-App</h3>
           <a
             href={APK_URL}
             target="_blank"

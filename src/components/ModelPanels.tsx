@@ -317,8 +317,8 @@ export function MaterialPanel() {
       </div>
       <p className="text-[11px] text-slate-500 leading-relaxed">
         Das Innere wird automatisch als Hohlraum mit Stützstruktur gedruckt: Nur Wände, Decken und Böden sind massiv, der Rest wird mit der gewählten Füllung
-        ausgesteift. Diese Werte stehen im 3MF und werden von Bambu Studio / OrcaSlicer übernommen. Für echte, konstruktive Hohlräume (z. B. „hohl mit 2 mm Wand“)
-        einfach in der Beschreibung angeben – die KI plant sie mit selbsttragenden 45°-Decken.
+        ausgesteift. Diese Werte stehen im 3MF und werden von Bambu Studio / OrcaSlicer übernommen. Für echte, konstruktive Hohlräume die Wandstärke der Vorlage
+        einstellen oder im Frei-Bauen-Modus einen Hohlkörper verwenden.
       </p>
     </Section>
   );
