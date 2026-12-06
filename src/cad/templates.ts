@@ -124,7 +124,6 @@ const holderTemplate = (o: {
   const S = `fd + 10 + ${tl} + bh`;
   const yb = `-(${S})/2 + fd/2`; // Mitte Fuß
   const yc = `-(${S})/2 + fd + 10 + ${tl}`; // Ablage-Unterkante der Schale
-  const Ls = ct + tt + 0.6 + nutH + 1;
   const sx = `${baseW}/2 + 14 + ${head / 2}`;
   const profile: [string | number, string | number][] = [
     [0, 0],
