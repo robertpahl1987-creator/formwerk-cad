@@ -434,11 +434,11 @@ function shape2d(sh: Shape2D, s: Scope): Geom {
   throw new BuildError(`Unbekannte 2D-Form`);
 }
 
-function unionAll(list: Geom[]): Geom | null {
+function unionAll(list: Geom[], minSplit = 3): Geom | null {
   const l = list.filter(Boolean);
   if (l.length === 0) return null;
   if (l.length === 1) return l[0];
-  {
+  if (l.length >= minSplit) {
     // Getrennt liegende Teile (Bounding-Boxen berühren sich nicht) nicht boolesch vereinigen,
     // sondern nur zusammenlegen – spart bei mehrteiligen Modellen viel Rechenzeit.
     const boxes = l.map((g) => (jscad as any).measurements.measureBoundingBox(g) as number[][]);
@@ -912,7 +912,7 @@ export function buildParts(
       } else groupFor(1, 'Basis').geoms.push(...children(wrap([n]), ctx));
     }
     let parts = groups
-      .map((gr) => ({ slot: gr.slot, name: gr.name, geom: unionAll(gr.geoms) }))
+      .map((gr) => ({ slot: gr.slot, name: gr.name, geom: unionAll(gr.geoms, 2) }))
       .filter((p) => p.geom) as { slot: number; name: string; geom: Geom }[];
     if (!parts.length) throw new BuildError('Das Modell ist leer');
     // Überschneidungen auflösen: spätere Teile gewinnen (Einlagen, Beschriftungen)
