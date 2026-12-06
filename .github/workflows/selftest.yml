@@ -15,6 +15,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - run: npx esbuild scripts/exp-schraube.ts --bundle --platform=node --format=esm --outfile=exp.mjs --log-level=warning && node exp.mjs
       - run: npm run selftest
       - run: npm run build
       - name: Build als Branch preview-dist ablegen (zum lokalen Testen)
