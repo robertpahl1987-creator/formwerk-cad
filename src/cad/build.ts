@@ -411,6 +411,31 @@ function unionAll(list: Geom[]): Geom | null {
   const l = list.filter(Boolean);
   if (l.length === 0) return null;
   if (l.length === 1) return l[0];
+  if (l.length > 2) {
+    // Getrennt liegende Teile (Bounding-Boxen berühren sich nicht) nicht boolesch vereinigen,
+    // sondern nur zusammenlegen – spart bei mehrteiligen Modellen viel Rechenzeit.
+    const boxes = l.map((g) => (jscad as any).measurements.measureBoundingBox(g) as number[][]);
+    const parent = l.map((_, i) => i);
+    const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+    const eps = 0.01;
+    for (let i = 0; i < l.length; i++)
+      for (let j = i + 1; j < l.length; j++) {
+        const a = boxes[i], b = boxes[j];
+        let hit = true;
+        for (let k = 0; k < 3; k++) if (a[1][k] < b[0][k] - eps || b[1][k] < a[0][k] - eps) hit = false;
+        if (hit) parent[find(i)] = find(j);
+      }
+    const groups = new Map<number, Geom[]>();
+    l.forEach((g, i) => {
+      const r = find(i);
+      groups.set(r, [...(groups.get(r) ?? []), g]);
+    });
+    if (groups.size > 1) {
+      const merged = [...groups.values()].map((gs) => (gs.length === 1 ? gs[0] : B.union(...gs)));
+      const G3 = (jscad as any).geometries.geom3;
+      return G3.create(merged.flatMap((g) => G3.toPolygons(g)));
+    }
+  }
   return B.union(...l);
 }
 

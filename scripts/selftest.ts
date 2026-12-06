@@ -122,6 +122,13 @@ for (const id of ['handyhalter', 'tablethalter']) {
   console.log(`${ok ? '✓' : '✗'} ${id}: ${st.shells} Teile (erwartet 6), offen ${st.openEdges}, Größe ${size.map((v) => v.toFixed(1)).join(' × ')} mm, z ${lo[2].toFixed(2)}…${hi[2].toFixed(2)}, Überhang ${(st.overhangArea / 100).toFixed(2)} cm²`);
 }
 // Halter: Zeit je Bauteil und Varianten
+for (const tol of [0.1, 0.3, 0.4]) {
+  const sm = TEMPLATES.find((t) => t.id === 'schraube')!.model;
+  for (const M of [6, 8, 10]) {
+    const st = analyzeMesh(meshFromPolygons(buildParts(sm, { ...defaultValues(sm), M }, { tol, fase: true }, { rx: 0, ry: 0 }).parts[0].polys));
+    console.log(`   🔩 schraube M${M} tol ${tol}: offen ${st.openEdges}, Teile ${st.shells}`);
+  }
+}
 for (const id of ['handyhalter', 'tablethalter']) {
   const tm = TEMPLATES.find((t) => t.id === id)!.model;
   const v0 = defaultValues(tm);
@@ -130,7 +137,8 @@ for (const id of ['handyhalter', 'tablethalter']) {
     try {
       const out = buildParts({ ...tm, root: [n] }, v0, { tol: 0.2, fase: true }, { rx: 0, ry: 0 });
       const st = analyzeMesh(meshFromPolygons(out.parts[0].polys));
-      console.log(`   ⏱ ${id} Teil ${i}: ${Date.now() - t0} ms, ${st.triangles} Dreiecke`);
+      const st4 = analyzeMesh(meshFromPolygons(buildParts({ ...tm, root: [n] }, v0, { tol: 0.4, fase: true }, { rx: 0, ry: 0 }).parts[0].polys));
+      console.log(`   ⏱ ${id} Teil ${i}: ${Date.now() - t0} ms, ${st.triangles} Dreiecke, tol0.4: offen ${st4.openEdges} Teile ${st4.shells}`);
     } catch (e) {
       console.log(`   ⏱ ${id} Teil ${i}: FEHLER ${(e as Error).message}`);
     }
