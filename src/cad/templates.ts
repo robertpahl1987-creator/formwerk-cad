@@ -179,7 +179,7 @@ const holderTemplate = (o: {
         [0, yc, 0],
         diff(
           uni(
-            T(['-W/2', 0, 0], R([90, 0, 90], { type: 'extrude', h: 'W', shape: { type: 'polygon', points: profile } })),
+            T(['W/2', 0, 0], R([90, 0, 90], { type: 'extrude', h: 'W', shape: { type: 'polygon', points: profile } })),
             ...tongue,
             { type: 'mirror', v: [1, 0, 0], children: tongue },
           ),
