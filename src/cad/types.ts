@@ -81,6 +81,10 @@ export type CadNode =
       iso?: boolean;
       chamfer?: boolean;
       left?: boolean;
+      /** Außengewinde mit Kopf (Schraube) im selben Netz: Kopf von z=0..headH, Gewinde darüber (Länge h). headFn = Ecken (6 = Sechskant, 0 = rund) */
+      head?: Expr;
+      headH?: Expr;
+      headFn?: Expr;
       /** Innengewinde: Rohr/Mutter mit Außendurchmesser od (odfn = Ecken, z. B. 6 für Sechskant) und optionalem Boden */
       internal?: boolean;
       od?: Expr;

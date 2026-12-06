@@ -172,6 +172,7 @@ export function validateModel(raw: unknown, source: ModelDef['source'] = 'ai'): 
         checkExpr(n.d, `${w}.d`, scope);
         checkExpr(n.pitch, `${w}.pitch`, scope);
         checkExpr(n.h, `${w}.h`, scope);
+        for (const k of ['head', 'headH', 'headFn', 'od', 'odfn', 'floor'] as const) if (n[k] !== undefined) checkExpr(n[k], `${w}.${k}`, scope);
         return;
       case 'import':
         if (typeof n.ref !== 'string') errors.push(`${w}: ref fehlt`);

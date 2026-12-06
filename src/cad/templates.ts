@@ -794,8 +794,8 @@ export const TEMPLATES: Template[] = [
       const pitch = 'M==6 ? 1 : M==8 ? 1.25 : M==10 ? 1.5 : M==12 ? 1.75 : M==16 ? 2 : 2.5';
       const s = 'M==6 ? 10 : M==8 ? 13 : M==10 ? 16 : M==12 ? 18 : M==16 ? 24 : 30';
       return [
-        { type: 'cylinder', d: `(${s}) * 1.1547`, h: 'M*0.65', fn: 6 },
-        T([0, 0, 'M*0.65 - 0.6'], { type: 'thread', d: 'M - 2*tol', pitch, h: 'L + 0.6', iso: true, chamfer: true }),
+        // Sechskantkopf und Gewinde als ein Netz (ohne Verschmelzen → immer wasserdicht)
+        { type: 'thread', d: 'M - 2*tol', pitch, h: 'L', iso: true, chamfer: true, head: `(${s}) * 1.1547`, headH: 'M*0.65', headFn: 6 },
         {
           type: 'if',
           cond: 'nut',

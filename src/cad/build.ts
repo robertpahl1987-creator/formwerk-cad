@@ -49,7 +49,7 @@ export function threadProfile(p: number, iso: boolean): { depth: number; r: (phi
     },
   };
 }
-function threadGeom(d: number, p: number, h: number, iso: boolean, chamfer: boolean, left: boolean): Geom {
+function threadGeom(d: number, p: number, h: number, iso: boolean, chamfer: boolean, left: boolean, head?: { d: number; h: number; fn: number }): Geom {
   // Direkt als geschlossenes Netz erzeugt (Zylinder-Raster + Deckel) – keine Booleschen Operationen nötig,
   // dadurch garantiert wasserdicht. Die Fase ist in die Radiusfunktion eingebaut.
   const { depth, r } = threadProfile(p, iso);
@@ -60,9 +60,10 @@ function threadGeom(d: number, p: number, h: number, iso: boolean, chamfer: bool
   const rad = (th: number, z: number) => {
     const phi = ((((z / p) + (left ? 1 : -1) * (th / (2 * Math.PI))) % 1) + 1) % 1;
     let rr = R - r(phi);
-    if (c > 0) rr = Math.max(R - depth, Math.min(rr, R - c + Math.min(z, h - z)));
+    if (c > 0) rr = Math.max(R - depth, Math.min(rr, R - c + (head ? h - z : Math.min(z, h - z))));
     return rr;
   };
+  const z0 = head ? head.h : 0; // mit Kopf beginnt das Gewinde auf der Kopf-Oberseite
   const P3: number[][][] = [];
   for (let j = 0; j <= rows; j++) {
     const z = (h * j) / rows;
@@ -70,7 +71,7 @@ function threadGeom(d: number, p: number, h: number, iso: boolean, chamfer: bool
     for (let i = 0; i < N; i++) {
       const th = (2 * Math.PI * i) / N;
       const rr = rad(th, z) + (j > 0 && j < rows ? 0.003 * Math.sin(th * 7.3 + j * 2.1) : 0);
-      ring.push([rr * Math.cos(th), rr * Math.sin(th), z]);
+      ring.push([rr * Math.cos(th), rr * Math.sin(th), z + z0]);
     }
     P3.push(ring);
   }
@@ -84,7 +85,33 @@ function threadGeom(d: number, p: number, h: number, iso: boolean, chamfer: bool
       polys.push([a, b2, c2], [a, c2, d2]);
     }
   const bc = [0, 0, 0],
-    tc = [0, 0, h];
+    tc = [0, 0, h + z0];
+  if (head) {
+    // Kopf (Kreis oder Vieleck, z. B. Sechskant) im selben Netz – keine Boolesche Vereinigung, immer wasserdicht
+    const Ro = head.d / 2;
+    const outR = (th: number) => {
+      if (head.fn < 3) return Ro;
+      const seg = (2 * Math.PI) / head.fn;
+      const a = Ro * Math.cos(Math.PI / head.fn);
+      return a / Math.cos((((th % seg) + seg) % seg) - Math.PI / head.fn);
+    };
+    const oB: number[][] = [],
+      oT: number[][] = [];
+    for (let i = 0; i < N; i++) {
+      const th = (2 * Math.PI * i) / N;
+      const rr = Math.max(outR(th), R + 0.6);
+      oB.push([rr * Math.cos(th), rr * Math.sin(th), 0]);
+      oT.push([rr * Math.cos(th), rr * Math.sin(th), z0]);
+    }
+    for (let i = 0; i < N; i++) {
+      const n = (i + 1) % N;
+      polys.push([oB[i], oB[n], oT[n]], [oB[i], oT[n], oT[i]]); // Seitenwand
+      polys.push([oT[i], oT[n], P3[0][n]], [oT[i], P3[0][n], P3[0][i]]); // Kopf-Oberseite (Ring)
+      polys.push([bc, oB[n], oB[i]]); // Boden
+      polys.push([tc, P3[rows][i], P3[rows][n]]);
+    }
+    return G.geom3.fromPoints(polys);
+  }
   for (let i = 0; i < N; i++) {
     polys.push([bc, P3[0][(i + 1) % N], P3[0][i]]);
     polys.push([tc, P3[rows][i], P3[rows][(i + 1) % N]]);
@@ -541,6 +568,13 @@ function build(n: CadNode, ctx: Ctx): Geom[] {
         const odfn = n.odfn !== undefined ? Math.round(num(n.odfn, s, 'thread.odfn')) : 0;
         const fl = n.floor !== undefined ? num(n.floor, s, 'thread.floor') : 0;
         return [internalThreadGeom(d, p, h, !!n.iso, !!n.left, od, odfn, fl, n.chamfer !== false)];
+      }
+      const hh = n.headH !== undefined ? num(n.headH, s, 'thread.headH') : 0;
+      if (hh > 0) {
+        const hd = positive(num(n.head ?? `${d} * 1.8`, s, 'thread.head'), 'Kopf-Durchmesser');
+        if (hd <= d + 1) throw new BuildError('Kopf zu klein für das Gewinde');
+        const hfn = n.headFn !== undefined ? Math.round(num(n.headFn, s, 'thread.headFn')) : 0;
+        return [threadGeom(d, p, h, !!n.iso, !!n.chamfer, !!n.left, { d: hd, h: hh, fn: hfn })];
       }
       return [threadGeom(d, p, h, !!n.iso, !!n.chamfer, !!n.left)];
     }

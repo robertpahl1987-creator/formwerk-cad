@@ -122,12 +122,19 @@ for (const id of ['handyhalter', 'tablethalter']) {
   console.log(`${ok ? '✓' : '✗'} ${id}: ${st.shells} Teile (erwartet 8), offen ${st.openEdges}, Größe ${size.map((v) => v.toFixed(1)).join(' × ')} mm, z ${lo[2].toFixed(2)}…${hi[2].toFixed(2)}, Überhang ${(st.overhangArea / 100).toFixed(2)} cm²`);
 }
 // Halter: Zeit je Bauteil und Varianten
-for (const tol of [0.1, 0.3, 0.4]) {
+// Schraube + Mutter: alle Größen × Toleranzen × Längen müssen wasserdicht sein
+{
   const sm = TEMPLATES.find((t) => t.id === 'schraube')!.model;
-  for (const M of [6, 8, 10]) {
-    const st = analyzeMesh(meshFromPolygons(buildParts(sm, { ...defaultValues(sm), M }, { tol, fase: true }, { rx: 0, ry: 0 }).parts[0].polys));
-    console.log(`   🔩 schraube M${M} tol ${tol}: offen ${st.openEdges}, Teile ${st.shells}`);
-  }
+  for (const M of [6, 8, 10, 12, 16, 20])
+    for (const tol of [0, 0.1, 0.2, 0.3, 0.4, 0.6, 1])
+      for (const L of [8, 30, 150]) {
+        checks++;
+        const t0 = Date.now();
+        const st = analyzeMesh(meshFromPolygons(buildParts(sm, { ...defaultValues(sm), M, L }, { tol, fase: true }, { rx: 0, ry: 0 }).parts[0].polys));
+        const ok = st.manifold && st.openEdges === 0 && st.shells === 2;
+        if (!ok) fails++;
+        if (!ok || (tol === 0.2 && L === 30)) console.log(`${ok ? '✓' : '✗'} schraube M${M} L${L} tol ${tol}: offen ${st.openEdges}, Teile ${st.shells}, ${Date.now() - t0} ms`);
+      }
 }
 for (const id of ['handyhalter', 'tablethalter']) {
   const tm = TEMPLATES.find((t) => t.id === id)!.model;

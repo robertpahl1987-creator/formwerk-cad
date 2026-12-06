@@ -58,6 +58,8 @@ function node(n: CadNode, ind: string): string {
     case 'dome':
       return `${ind}// Kuppel mit Fenstern – in OpenSCAD nur als glatte Schale:\n${ind}difference() { sphere(r = ${e(n.r)}); sphere(r = ${e(n.r)} - ${e(n.wall)}); translate([0, 0, -${e(n.r)}]) cube(2 * ${e(n.r)}, center = true); }\n`;
     case 'thread':
+      if (n.headH !== undefined && !n.internal)
+        return `${ind}union() {\n${ind}  cylinder(d = ${e(n.head ?? `(${e(n.d)}) * 1.8`)}, h = ${e(n.headH)}${n.headFn !== undefined ? `, $fn = ${e(n.headFn)}` : ''});\n${ind}  translate([0, 0, ${e(n.headH)}]) fw_thread(${e(n.d)}, ${e(n.pitch)}, ${e(n.h)}, iso = ${n.iso ? 'true' : 'false'}, chamfer = ${n.chamfer ? 'true' : 'false'}, left = ${n.left ? 'true' : 'false'});\n${ind}}\n`;
       return `${ind}fw_thread(${e(n.d)}, ${e(n.pitch)}, ${e(n.h)}, iso = ${n.iso ? 'true' : 'false'}, chamfer = ${n.chamfer ? 'true' : 'false'}, left = ${n.left ? 'true' : 'false'});\n`;
     case 'import':
       return `${ind}resize(${vec(n.size)}) import("${n.ref}.stl", center = true); // importierte Datei – bitte daneben ablegen\n`;
