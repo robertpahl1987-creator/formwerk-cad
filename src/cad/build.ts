@@ -438,7 +438,7 @@ function unionAll(list: Geom[]): Geom | null {
   const l = list.filter(Boolean);
   if (l.length === 0) return null;
   if (l.length === 1) return l[0];
-  if (l.length > 2) {
+  {
     // Getrennt liegende Teile (Bounding-Boxen berühren sich nicht) nicht boolesch vereinigen,
     // sondern nur zusammenlegen – spart bei mehrteiligen Modellen viel Rechenzeit.
     const boxes = l.map((g) => (jscad as any).measurements.measureBoundingBox(g) as number[][]);
