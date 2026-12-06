@@ -150,16 +150,17 @@ for (const id of ['handyhalter', 'tablethalter']) {
     { kabel: false },
     { W: 100, dev: 14 },
     { dev: 7.5, lip: 10, ph: 80 },
+    { schrauben: false },
   ];
   for (const vv of variants) {
-    for (const [tol, fase] of [[0.2, true], [0.1, false], [0.4, true]] as const) {
+    for (const [tol, fase] of [[0.2, true], [0.1, false], [0.15, true], [0.25, true], [0.3, true], [0.4, true], [0.5, false], [0, true], [0.7, true], [1, true]] as const) {
       checks++;
       const t0 = Date.now();
       try {
         const out = buildParts(tm, { ...v0, ...vv }, { tol, fase }, { rx: 0, ry: 0 });
         const m = meshFromPolygons(out.parts[0].polys);
         const st = analyzeMesh(m);
-        const ok = st.manifold && st.shells === 6 && st.openEdges === 0;
+        const ok = st.manifold && st.shells === (vv.schrauben === false ? 2 : 6) && st.openEdges === 0;
         if (!ok) fails++;
         console.log(`${ok ? '✓' : '✗'} ${id} ${JSON.stringify(vv)} tol ${tol} fase ${fase}: ${st.shells} Teile, offen ${st.openEdges}, ${Date.now() - t0} ms`);
       } catch (e) {

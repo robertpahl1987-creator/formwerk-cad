@@ -146,7 +146,7 @@ const holderTemplate = (o: {
   ];
   const hole = (x: string): CadNode => T([x, 0, 0], { type: 'teardrop', d: `${o.M} + 2*tol + 0.4`, h: (tt + ct) * 2, axis: 'x' });
   const screwAt = (y: number): CadNode =>
-    T([sx, `${yb} + ${y}`, 0], { type: 'cylinder', d: head, h: o.M * 0.6, fn: 12 }, T([0, 0, o.M * 0.6 - 0.6], { type: 'thread', d: `${o.M} - 2*tol`, pitch, h: Ls + 0.6, iso: true, chamfer: true }));
+    T([sx, `${yb} + ${y}`, 0], { type: 'cylinder', d: head, h: o.M * 0.6, fn: 12 }, T([0, 0, o.M * 0.6 - 1], { type: 'thread', d: `${o.M} - 2*tol`, pitch, h: Ls + 1, iso: true, chamfer: true }));
   const nutAt = (y: number): CadNode => T([sx, `${yb} + ${y}`, 0], { type: 'thread', internal: true, d: `${o.M} + 2*tol`, pitch, h: nutH, iso: true, od: head, odfn: 12 });
   const step = head + 5;
   return t(
@@ -163,6 +163,9 @@ const holderTemplate = (o: {
       num('ph', 'Höhe des Gelenks', o.ph, tz / 2 + fh + 15, 120, 1),
       num('fd', 'Tiefe Standfuß', o.fd, 60, 160, 1, { role: 'length' }),
       flag('kabel', 'Schlitz fürs Ladekabel', true),
+      flag('schrauben', 'Schrauben & Muttern mitdrucken', true, {
+        hint: `aus: gekaufte M${o.M}-Schraube (${Math.ceil((ct + tt + 0.6 + o.M * 0.8 + 3) / 5) * 5} mm lang) + Flügelmutter nehmen – die Vorschau rechnet dann deutlich schneller`,
+      }),
     ],
     [
       // Standfuß mit Pfosten
@@ -187,11 +190,8 @@ const holderTemplate = (o: {
           { type: 'if', cond: 'kabel', then: [T([0, `${(lt + 2) / 2} + lip/2`, `(${bt} + ${top})/2 + 1`], { type: 'cube', size: [tablet ? 20 : 16, `${lt} + lip + 4`, `${top} - ${bt}`], center: true })] },
         ),
       ),
-      // 2 Rändelschrauben + 2 Rändelmuttern
-      screwAt(-1.5 * step),
-      screwAt(-0.5 * step),
-      nutAt(0.5 * step),
-      nutAt(1.5 * step),
+      // 2 Rändelschrauben + 2 Rändelmuttern (abschaltbar → gekaufte Schrauben, rechnet schneller)
+      { type: 'if', cond: 'schrauben', then: [screwAt(-1.5 * step), screwAt(-0.5 * step), nutAt(0.5 * step), nutAt(1.5 * step)] },
     ],
   );
 };
