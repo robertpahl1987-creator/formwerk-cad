@@ -122,6 +122,15 @@ for (const id of ['handyhalter', 'tablethalter']) {
   console.log(`${ok ? '✓' : '✗'} ${id}: ${st.shells} Teile (erwartet 8), offen ${st.openEdges}, Größe ${size.map((v) => v.toFixed(1)).join(' × ')} mm, z ${lo[2].toFixed(2)}…${hi[2].toFixed(2)}, Überhang ${(st.overhangArea / 100).toFixed(2)} cm²`);
 }
 // Halter: Zeit je Bauteil und Varianten
+{
+  const sm = TEMPLATES.find((t) => t.id === 'schraube')!.model;
+  for (const M of [6, 8, 12, 20])
+    for (const fase of [true, false])
+      for (const [lab, root] of [['schraube', [sm.root[0]]], ['mutter', [sm.root[1]]]] as const) {
+        const st = analyzeMesh(meshFromPolygons(buildParts({ ...sm, root: root as any }, { ...defaultValues(sm), M, nut: true }, { tol: 0.2, fase }, { rx: 0, ry: 0 }).parts[0].polys));
+        console.log(`   DIAG M${M} ${lab} fase ${fase}: offen ${st.openEdges}, Teile ${st.shells}, nm ${st.nonManifoldEdges}`);
+      }
+}
 // Schraube + Mutter: alle Größen × Toleranzen × Längen müssen wasserdicht sein
 {
   const sm = TEMPLATES.find((t) => t.id === 'schraube')!.model;
