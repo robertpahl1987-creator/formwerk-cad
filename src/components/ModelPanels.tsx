@@ -34,39 +34,125 @@ const g1 = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 1, 
 const hm = (min: number) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')} min`;
 
 // ---------------------------------------------------------------- Vorlagen
-const JOINTS = new Set(['scharnier', 'kugelgelenk', 'flexifisch', 'flexikette', 'spinner']);
-const AQUA = new Set(['mooskugel', 'garnelenhoehle', 'pflanzkorb', 'schlauchhalter', 'futterring']);
+/** Kategorien der Vorlagen – neue Vorlagen ohne Kategorie landen automatisch unter „Sonstiges“. */
+const CATEGORIES: { id: string; title: string; ids: string[] }[] = [
+  { id: 'boxen', title: '📦 Boxen & Aufbewahrung', ids: ['box', 'schnappbox', 'schraubdose', 'organizer', 'gridfinity', 'gridfinity_platte'] },
+  { id: 'wand', title: '🪝 Halter & Wandmontage', ids: ['hook', 'wallholder', 'channel', 'plate', 'angle'] },
+  { id: 'schrauben', title: '🔩 Schrauben, Knöpfe & Kleinteile', ids: ['schraube', 'spacer', 'drehknopf'] },
+  { id: 'gelenke', title: '🦾 Gelenke & Bewegliches', ids: ['scharnier', 'kugelgelenk', 'flexikette', 'flexifisch', 'spinner'] },
+  { id: 'deko', title: '🏺 Deko & Beschriftung', ids: ['vase', 'nameplate'] },
+  { id: 'aqua', title: '🐟 Aquaristik', ids: ['mooskugel', 'garnelenhoehle', 'pflanzkorb', 'schlauchhalter', 'futterring'] },
+  { id: 'test', title: '🎯 Drucker-Test', ids: ['toleranztest'] },
+];
+const OPEN_KEY = 'formwerk-cad:vorlagen-offen';
+const norm = (x: string) =>
+  x
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss');
 
 export function Library() {
   const { dispatch } = useStore();
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(OPEN_KEY) ?? '[]');
+    } catch {
+      return [];
+    }
+  });
+  const toggle = (id: string) => {
+    const next = open.includes(id) ? open.filter((x) => x !== id) : [...open, id];
+    setOpen(next);
+    try {
+      localStorage.setItem(OPEN_KEY, JSON.stringify(next));
+    } catch {
+      /* egal */
+    }
+  };
+  const known = new Set(CATEGORIES.flatMap((c) => c.ids));
+  const groups = [
+    ...CATEGORIES.map((c) => ({ ...c, list: c.ids.map((id) => TEMPLATES.find((t) => t.id === id)).filter((t): t is (typeof TEMPLATES)[number] => !!t) })),
+    { id: 'sonst', title: '🧩 Sonstiges', ids: [], list: TEMPLATES.filter((t) => !known.has(t.id)) },
+  ];
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  const hit = (t: (typeof TEMPLATES)[number], title: string) => {
+    if (!words.length) return true;
+    const hay = norm([t.name, t.model.description, title, ...t.keywords].join(' '));
+    return words.every((w) => hay.includes(w));
+  };
+  const shown = groups.map((g) => ({ ...g, list: g.list.filter((t) => hit(t, g.title)) })).filter((g) => g.list.length);
+  const total = shown.reduce((n, g) => n + g.list.length, 0);
+  const searching = words.length > 0;
+  const load = (t: (typeof TEMPLATES)[number]) => {
+    dispatch({ type: 'setModel', model: structuredClone(t.model) });
+    dispatch({ type: 'toast', kind: 'ok', text: `Vorlage „${t.name}“ geladen` });
+  };
   return (
     <>
-    <MyPartsPanel />
-    {[
-      { title: 'Vorlagen', list: TEMPLATES.filter((t) => !AQUA.has(t.id) && !JOINTS.has(t.id)) },
-      { title: '🦾 Gelenke & beweglich', list: TEMPLATES.filter((t) => JOINTS.has(t.id)) },
-      { title: '🐟 Aquaristik', list: TEMPLATES.filter((t) => AQUA.has(t.id)) },
-    ].map((g) => (
-    <div key={g.title} className="mb-4">
-    <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400 mb-2">{g.title}</div>
-    <div className="grid grid-cols-2 gap-2">
-      {g.list.map((t) => (
-        <button
-          key={t.id}
-          onClick={() => {
-            dispatch({ type: 'setModel', model: structuredClone(t.model) });
-            dispatch({ type: 'toast', kind: 'ok', text: `Vorlage „${t.name}“ geladen` });
-          }}
-          className="text-left rounded-xl border border-[#30363d] bg-[#0d1117] hover:border-[#00ae42] p-3 transition-colors"
-        >
-          <div className="text-2xl">{t.icon}</div>
-          <div className="text-[13px] font-medium text-slate-100 mt-1 leading-tight">{t.name}</div>
-          <div className="text-[11px] text-slate-500 mt-1 line-clamp-2">{t.model.description}</div>
-        </button>
-      ))}
-    </div>
-    </div>
-    ))}
+      <MyPartsPanel />
+      <div className="mb-3 space-y-2">
+        <div className="relative">
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="🔍 Vorlage suchen, z. B. Box, Haken, Gelenk, Aquarium …"
+            className="w-full h-10 rounded-lg bg-[#0d1117] border border-[#30363d] focus:border-[#00ae42] outline-none pl-3 pr-9 text-sm text-slate-100"
+          />
+          {q && (
+            <button className="absolute right-1 top-1 w-8 h-8 rounded-md text-slate-400 hover:text-white" onClick={() => setQ('')} aria-label="Suche leeren">
+              ✕
+            </button>
+          )}
+        </div>
+        <div className="flex items-center justify-between text-[11.5px] text-slate-500">
+          <span>{searching ? `${total} Treffer` : `${TEMPLATES.length} Vorlagen in ${groups.filter((g) => g.list.length).length} Kategorien`}</span>
+          {!searching && (
+            <span className="flex gap-3">
+              <button className="hover:text-white" onClick={() => setOpen(groups.map((g) => g.id))}>
+                alle auf
+              </button>
+              <button className="hover:text-white" onClick={() => setOpen([])}>
+                alle zu
+              </button>
+            </span>
+          )}
+        </div>
+      </div>
+      {searching && !total && <p className="text-[12.5px] text-slate-400 mb-4">Keine Vorlage gefunden. Versuch ein anderes Wort, z. B. „Deckel“, „Wand“ oder „Schraube“.</p>}
+      <div className="space-y-2 mb-4">
+        {shown.map((g) => {
+          const isOpen = searching || open.includes(g.id);
+          return (
+            <div key={g.id} className="rounded-xl border border-[#30363d] bg-[#0d1117]/60">
+              <button className="w-full flex items-center justify-between px-3 h-11 text-left" onClick={() => !searching && toggle(g.id)}>
+                <span className="text-[13.5px] font-medium text-slate-100">{g.title}</span>
+                <span className="flex items-center gap-2 text-[12px] text-slate-500">
+                  {g.list.length}
+                  <span className={cx('transition-transform', isOpen && 'rotate-180')}>▾</span>
+                </span>
+              </button>
+              {isOpen && (
+                <div className="grid grid-cols-2 gap-2 px-2 pb-2">
+                  {g.list.map((t) => (
+                    <button
+                      key={t.id}
+                      onClick={() => load(t)}
+                      className="text-left rounded-xl border border-[#30363d] bg-[#0d1117] hover:border-[#00ae42] p-3 transition-colors"
+                    >
+                      <div className="text-2xl">{t.icon}</div>
+                      <div className="text-[13px] font-medium text-slate-100 mt-1 leading-tight">{t.name}</div>
+                      <div className="text-[11px] text-slate-500 mt-1 line-clamp-2">{t.model.description}</div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </>
   );
 }
