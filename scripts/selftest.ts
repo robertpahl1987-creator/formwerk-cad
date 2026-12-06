@@ -105,7 +105,7 @@ for (const [id, want] of [['scharnier', () => 2], ['kugelgelenk', () => 2], ['fl
   if (!ok) fails++;
   console.log(`${ok ? '✓' : '✗'} ${id}: ${st.shells} getrennte Teile (erwartet ${n}), offen ${st.openEdges}`);
 }
-// Bewegliche Halter: 6 getrennte Teile (Fuß, Schale, 2 Schrauben, 2 Muttern), passt aufs 256er-Bett
+// Bewegliche Halter: 8 getrennte Teile (Fuß, Schale, 2 Gewindestifte, 4 Muttern), passt aufs 256er-Bett
 for (const id of ['handyhalter', 'tablethalter']) {
   checks++;
   const tm = TEMPLATES.find((t) => t.id === id)!.model;
@@ -117,9 +117,9 @@ for (const id of ['handyhalter', 'tablethalter']) {
     hi[i % 3] = Math.max(hi[i % 3], m.pos[i]);
   }
   const size = hi.map((h, i) => h - lo[i]);
-  const ok = st.shells === 6 && st.openEdges === 0 && size[0] <= 256 && size[1] <= 256 && lo[2] > -0.01;
+  const ok = st.shells === 8 && st.openEdges === 0 && size[0] <= 256 && size[1] <= 256 && lo[2] > -0.01;
   if (!ok) fails++;
-  console.log(`${ok ? '✓' : '✗'} ${id}: ${st.shells} Teile (erwartet 6), offen ${st.openEdges}, Größe ${size.map((v) => v.toFixed(1)).join(' × ')} mm, z ${lo[2].toFixed(2)}…${hi[2].toFixed(2)}, Überhang ${(st.overhangArea / 100).toFixed(2)} cm²`);
+  console.log(`${ok ? '✓' : '✗'} ${id}: ${st.shells} Teile (erwartet 8), offen ${st.openEdges}, Größe ${size.map((v) => v.toFixed(1)).join(' × ')} mm, z ${lo[2].toFixed(2)}…${hi[2].toFixed(2)}, Überhang ${(st.overhangArea / 100).toFixed(2)} cm²`);
 }
 // Halter: Zeit je Bauteil und Varianten
 for (const tol of [0.1, 0.3, 0.4]) {
@@ -160,7 +160,7 @@ for (const id of ['handyhalter', 'tablethalter']) {
         const out = buildParts(tm, { ...v0, ...vv }, { tol, fase }, { rx: 0, ry: 0 });
         const m = meshFromPolygons(out.parts[0].polys);
         const st = analyzeMesh(m);
-        const ok = st.manifold && st.shells === (vv.schrauben === false ? 2 : 6) && st.openEdges === 0;
+        const ok = st.manifold && st.shells === (vv.schrauben === false ? 2 : 8) && st.openEdges === 0;
         if (!ok) fails++;
         console.log(`${ok ? '✓' : '✗'} ${id} ${JSON.stringify(vv)} tol ${tol} fase ${fase}: ${st.shells} Teile, offen ${st.openEdges}, ${Date.now() - t0} ms`);
       } catch (e) {

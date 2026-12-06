@@ -91,7 +91,7 @@ const t = (id: string, name: string, icon: string, keywords: string[], descripti
 /**
  * Beweglicher Halter (Handy / Tablet): Standfuß mit zwei Seitenpfosten, dazwischen eine
  * kippbare Halteschale mit Ablage und schräger Lippe. Gelenk links und rechts über eine
- * gedruckte Rändelschraube mit Rändelmutter – festdrehen klemmt den Winkel.
+ * gedruckten Gewindestift mit zwei Rändelmuttern – festdrehen klemmt den Winkel.
  * Alles liegt druckfertig nebeneinander, ohne Stützen.
  */
 const holderTemplate = (o: {
@@ -145,16 +145,17 @@ const holderTemplate = (o: {
     T([`W/2 + 0.3 + ${ct / 2}`, 0, 'ph'], R([0, 90, 0], { type: 'cylinder', d: tz, h: ct, center: true })),
   ];
   const hole = (x: string): CadNode => T([x, 0, 0], { type: 'teardrop', d: `${o.M} + 2*tol + 0.4`, h: (tt + ct) * 2, axis: 'x' });
-  const screwAt = (y: number): CadNode =>
-    T([sx, `${yb} + ${y}`, 0], { type: 'cylinder', d: head, h: o.M * 0.6, fn: 12 }, T([0, 0, o.M * 0.6 - 1], { type: 'thread', d: `${o.M} - 2*tol`, pitch, h: Ls + 1, iso: true, chamfer: true }));
-  const nutAt = (y: number): CadNode => T([sx, `${yb} + ${y}`, 0], { type: 'thread', internal: true, d: `${o.M} + 2*tol`, pitch, h: nutH, iso: true, od: head, odfn: 12 });
-  const step = head + 5;
+  // Gewindestift (ohne Kopf) – direkt als Netz erzeugt, keine Booleschen Operationen → schnell und immer wasserdicht
+  const Lr = ct + tt + 0.6 + 2 * nutH + 2;
+  const rodAt = (y: number): CadNode => T([sx, y, 0], { type: 'thread', d: `${o.M} - 2*tol`, pitch, h: Lr, iso: true, chamfer: true });
+  const nutAt = (y: number): CadNode => T([sx, y, 0], { type: 'thread', internal: true, d: `${o.M} + 2*tol`, pitch, h: nutH, iso: true, od: head, odfn: 12 });
+  const step = head + 4;
   return t(
     o.id,
     o.name,
     o.icon,
     o.keywords,
-    `Beweglicher ${o.device}halter: Standfuß mit zwei Pfosten, kippbare Halteschale mit Ablage und Lippe. Neigung stufenlos – mit den zwei Rändelschrauben (M${o.M}) festklemmen. Alle Teile liegen druckfertig nebeneinander, ohne Stützen.`,
+    `Beweglicher ${o.device}halter: Standfuß mit zwei Pfosten, kippbare Halteschale mit Ablage und Lippe. Neigung stufenlos – je Seite mit Gewindestift und zwei Rändelmuttern (M${o.M}) festklemmen. Alle Teile liegen druckfertig nebeneinander, ohne Stützen.`,
     [
       num('W', 'Breite der Halteschale', o.W, 40, o.Wmax, 1, { role: 'width', hint: `etwas schmaler als dein ${o.device}, damit die Tasten frei bleiben` }),
       num('dev', `${o.device}dicke inkl. Hülle`, o.dev, 5, 20, 0.5, { hint: '1 mm Spiel wird automatisch dazugerechnet' }),
@@ -163,8 +164,8 @@ const holderTemplate = (o: {
       num('ph', 'Höhe des Gelenks', o.ph, tz / 2 + fh + 15, 120, 1),
       num('fd', 'Tiefe Standfuß', o.fd, 60, 160, 1, { role: 'length' }),
       flag('kabel', 'Schlitz fürs Ladekabel', true),
-      flag('schrauben', 'Schrauben & Muttern mitdrucken', true, {
-        hint: `aus: gekaufte M${o.M}-Schraube (${Math.ceil((ct + tt + 0.6 + o.M * 0.8 + 3) / 5) * 5} mm lang) + Flügelmutter nehmen – die Vorschau rechnet dann deutlich schneller`,
+      flag('schrauben', 'Gewindestifte & Muttern mitdrucken', true, {
+        hint: `aus: stattdessen 2 gekaufte M${o.M}-Schrauben (${Math.ceil((ct + tt + 0.6 + o.M * 0.8 + 3) / 5) * 5} mm) + Flügelmuttern nehmen`,
       }),
     ],
     [
@@ -190,8 +191,8 @@ const holderTemplate = (o: {
           { type: 'if', cond: 'kabel', then: [T([0, `${(lt + 2) / 2} + lip/2`, `(${bt} + ${top})/2 + 1`], { type: 'cube', size: [tablet ? 20 : 16, `${lt} + lip + 4`, `${top} - ${bt}`], center: true })] },
         ),
       ),
-      // 2 Rändelschrauben + 2 Rändelmuttern (abschaltbar → gekaufte Schrauben, rechnet schneller)
-      { type: 'if', cond: 'schrauben', then: [screwAt(-1.5 * step), screwAt(-0.5 * step), nutAt(0.5 * step), nutAt(1.5 * step)] },
+      // 2 Gewindestifte + 4 Rändelmuttern (abschaltbar → gekaufte Schrauben)
+      { type: 'if', cond: 'schrauben', then: [rodAt(-2.5 * step), rodAt(-1.5 * step), nutAt(-0.5 * step), nutAt(0.5 * step), nutAt(1.5 * step), nutAt(2.5 * step)] },
     ],
   );
 };
