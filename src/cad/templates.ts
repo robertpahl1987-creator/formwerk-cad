@@ -1401,7 +1401,7 @@ export const TEMPLATES: Template[] = [
     keywords: ['tablet', 'tablett', 'ipad', 'tablethalter', 'tablethalterung', 'tabletständer', 'tablet-halter', 'e-reader', 'kindle'],
     device: 'Tablet',
     W: 150,
-    Wmax: 220,
+    Wmax: 190,
     dev: 9,
     bh: 80,
     ph: 55,
