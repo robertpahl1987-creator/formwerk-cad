@@ -120,7 +120,7 @@ const holderTemplate = (o: {
   const head = o.M * 2.2;
   const nutH = o.M * 0.8;
   const top = `${bt} + dev + 1 + lip + 2`;
-  const baseW = `W + ${2 * ct + 0.6 + 12}`;
+  const baseW = `(W + ${2 * ct + 0.6 + 12})`;
   const S = `fd + 10 + ${tl} + bh`;
   const yb = `-(${S})/2 + fd/2`; // Mitte Fuß
   const yc = `-(${S})/2 + fd + 10 + ${tl}`; // Ablage-Unterkante der Schale
@@ -179,7 +179,7 @@ const holderTemplate = (o: {
         [0, yc, 0],
         diff(
           uni(
-            T(['W/2', 0, 0], R([90, 0, 90], { type: 'extrude', h: 'W', shape: { type: 'polygon', points: profile } })),
+            T(['-W/2', 0, 0], R([90, 0, 90], { type: 'extrude', h: 'W', shape: { type: 'polygon', points: profile } })),
             ...tongue,
             { type: 'mirror', v: [1, 0, 0], children: tongue },
           ),
