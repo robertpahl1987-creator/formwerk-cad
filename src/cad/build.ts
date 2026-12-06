@@ -99,9 +99,10 @@ function threadGeom(d: number, p: number, h: number, iso: boolean, chamfer: bool
       oT: number[][] = [];
     for (let i = 0; i < N; i++) {
       const th = (2 * Math.PI * i) / N;
-      const rr = Math.max(outR(th), R + 0.6);
+      // winziger Versatz (µm): keine exakt ebenen Flächenstücke, sonst fasst die CSG-Bibliothek sie zusammen und verliert Kanten
+      const rr = Math.max(outR(th), R + 0.6) + 0.003 * Math.sin(th * 7.3);
       oB.push([rr * Math.cos(th), rr * Math.sin(th), 0]);
-      oT.push([rr * Math.cos(th), rr * Math.sin(th), z0]);
+      oT.push([rr * Math.cos(th), rr * Math.sin(th), z0 + 0.003 * Math.sin(th * 5.1 + 1)]);
     }
     for (let i = 0; i < N; i++) {
       const n = (i + 1) % N;
@@ -912,7 +913,7 @@ export function buildParts(
       } else groupFor(1, 'Basis').geoms.push(...children(wrap([n]), ctx));
     }
     let parts = groups
-      .map((gr) => ({ slot: gr.slot, name: gr.name, geom: unionAll(gr.geoms, 2) }))
+      .map((gr) => ({ slot: gr.slot, name: gr.name, geom: unionAll(gr.geoms) }))
       .filter((p) => p.geom) as { slot: number; name: string; geom: Geom }[];
     if (!parts.length) throw new BuildError('Das Modell ist leer');
     // Überschneidungen auflösen: spätere Teile gewinnen (Einlagen, Beschriftungen)
