@@ -121,6 +121,46 @@ for (const id of ['handyhalter', 'tablethalter']) {
   if (!ok) fails++;
   console.log(`${ok ? '✓' : '✗'} ${id}: ${st.shells} Teile (erwartet 6), offen ${st.openEdges}, Größe ${size.map((v) => v.toFixed(1)).join(' × ')} mm, z ${lo[2].toFixed(2)}…${hi[2].toFixed(2)}, Überhang ${(st.overhangArea / 100).toFixed(2)} cm²`);
 }
+// Halter: Zeit je Bauteil und Varianten
+for (const id of ['handyhalter', 'tablethalter']) {
+  const tm = TEMPLATES.find((t) => t.id === id)!.model;
+  const v0 = defaultValues(tm);
+  tm.root.forEach((n, i) => {
+    const t0 = Date.now();
+    try {
+      const out = buildParts({ ...tm, root: [n] }, v0, { tol: 0.2, fase: true }, { rx: 0, ry: 0 });
+      const st = analyzeMesh(meshFromPolygons(out.parts[0].polys));
+      console.log(`   ⏱ ${id} Teil ${i}: ${Date.now() - t0} ms, ${st.triangles} Dreiecke`);
+    } catch (e) {
+      console.log(`   ⏱ ${id} Teil ${i}: FEHLER ${(e as Error).message}`);
+    }
+  });
+  const P = Object.fromEntries(tm.params.map((p) => [p.key, p]));
+  const variants: Record<string, Value>[] = [
+    { W: P.W.min!, dev: P.dev.min!, bh: P.bh.min!, lip: P.lip.min!, ph: P.ph.min!, fd: P.fd.min! },
+    { W: P.W.max!, dev: P.dev.max!, bh: P.bh.max!, lip: P.lip.max!, ph: P.ph.max!, fd: P.fd.max! },
+    { kabel: false },
+    { W: 100, dev: 14 },
+    { dev: 7.5, lip: 10, ph: 80 },
+  ];
+  for (const vv of variants) {
+    for (const [tol, fase] of [[0.2, true], [0.1, false], [0.4, true]] as const) {
+      checks++;
+      const t0 = Date.now();
+      try {
+        const out = buildParts(tm, { ...v0, ...vv }, { tol, fase }, { rx: 0, ry: 0 });
+        const m = meshFromPolygons(out.parts[0].polys);
+        const st = analyzeMesh(m);
+        const ok = st.manifold && st.shells === 6 && st.openEdges === 0;
+        if (!ok) fails++;
+        console.log(`${ok ? '✓' : '✗'} ${id} ${JSON.stringify(vv)} tol ${tol} fase ${fase}: ${st.shells} Teile, offen ${st.openEdges}, ${Date.now() - t0} ms`);
+      } catch (e) {
+        fails++;
+        console.log(`✗ ${id} ${JSON.stringify(vv)} tol ${tol}: FEHLER ${(e as Error).message}`);
+      }
+    }
+  }
+}
 const box = TEMPLATES.find((t) => t.id === 'box')!.model;
 check('box Farbzonen', box, defaultValues(box), undefined, [{ z: 0, slot: 1 }, { z: 15, slot: 2 }]);
 for (const joint of ['steck', 'duebel', 'kleben'] as JointType[]) {
